@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phishing Link Checker</title>
+<style>
+  *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:#0b1220;color:#e8eef7;
+  min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+  .card{background:#131c2e;border:1px solid #24334d;border-radius:20px;padding:28px;max-width:560px;width:100%}
+  h1{font-size:1.5rem;margin:0 0 6px} p.sub{color:#9fb2cc;margin:0 0 20px;font-size:.95rem}
+  .row{display:flex;gap:8px} input{flex:1;padding:14px;border-radius:12px;border:1px solid #2c3d5c;
+  background:#0b1220;color:#fff;font-size:1rem;min-width:0}
+  button{padding:14px 18px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-weight:600;cursor:pointer}
+  .verdict{margin-top:18px;padding:14px;border-radius:12px;background:#0b1220;display:none}
+  .verdict b{display:block;margin-bottom:4px}
+  ul{margin:12px 0 0;padding-left:20px;color:#c9d6ea} li{margin:8px 0}
+  .note{margin-top:18px;font-size:.82rem;color:#7d90ad}
+</style>
+</head>
+<body>
+<main class="card">
+  <h1>🎣 Phishing Link Checker</h1>
+  <p class="sub">Paste a suspicious link. It is analysed <b>locally in your browser</b> — the link is never opened.</p>
+  <div class="row">
+    <input id="url" type="text" placeholder="https://…" autocomplete="off">
+    <button id="go" type="button">Check</button>
+  </div>
+  <div class="verdict" id="verdict"></div>
+  <ul id="findings"></ul>
+  <p class="note">সন্দেহ হলে link-এ click না করে অফিসিয়াল app খুলে নিজে যাচাই করো।
+  Never enter a password or OTP on a page a message sent you to.</p>
+</main>
+<script>
+const SHORTENERS=new Set(["bit.ly","tinyurl.com","t.co","goo.gl","ow.ly","is.gd","ln.run","rb.gy","cutt.ly","shorturl.at"]);
+const BRANDS={facebook:["facebook.com","fb.com"],instagram:["instagram.com"],google:["google.com","gmail.com","youtube.com"],
+bkash:["bkash.com"],nagad:["nagad.com.bd"],whatsapp:["whatsapp.com","wa.me"],paypal:["paypal.com"],
+microsoft:["microsoft.com","live.com"],apple:["apple.com","icloud.com"],amazon:["amazon.com"],netflix:["netflix.com"]};
+const WORDS=["login","verify","secure","account","update","confirm","password","otp","bonus","free","winner","prize","urgent","suspended","unlock"];
+function check(raw){
+  const url=raw.trim(),findings=[];let score=0;
+  if(!url)return{score:0,verdict:"Paste a link first.",findings};
+  let u;try{u=new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(url)?url:"http://"+url)}catch(e){return{score:50,verdict:"This does not look like a valid link.",findings}}
+  const host=u.hostname.toLowerCase(),full=decodeURIComponent(url).toLowerCase();
+  const reg=host.split(".").slice(-2).join(".");
+  if(u.protocol!=="https:"){score+=15;findings.push("Not HTTPS — data sent here is not encrypted. / HTTPS নেই।")}
+  if(SHORTENERS.has(host)){score+=30;findings.push(`'${host}' is a link shortener — the real destination is hidden. / আসল গন্তব্য লুকানো।`)}
+  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(host)){score+=30;findings.push("Raw IP address instead of a website name. / Website-এর নাম নয়, IP সংখ্যা।")}
+  if(host.includes("xn--")){score+=35;findings.push("Punycode domain (xn--) — often fakes look-alike names. / নকল নামের কৌশল।")}
+  if(url.includes("@")&&url.indexOf("@")<url.indexOf(host)){score+=35;findings.push("Contains '@' before the host — the first part is a decoy. / আগের অংশটা ধোঁকা।")}
+  if(host.split(".").length>=5){score+=15;findings.push("Many subdomains — a trick to look official. / অফিসিয়াল দেখানোর কৌশল।")}
+  for(const[brand,officials]of Object.entries(BRANDS)){
+    if(full.includes(brand)&&!officials.includes(reg)){score+=50;
+      findings.push(`Mentions '${brand}' but the real domain is '${reg}', not official. / অফিসিয়াল domain নয়।`);break}
+  }
+  const hits=WORDS.filter(w=>full.includes(w));
+  if(hits.length>=2){score+=15;findings.push("Pressure words: "+hits.slice(0,4).join(", ")+". / চাপ দেওয়ার শব্দ আছে।")}
+  if(url.length>120){score+=10;findings.push("Very long link. / খুব লম্বা link।")}
+  score=Math.min(100,score);
+  const verdict=score>=60?"HIGH RISK — do not open, do not enter password/OTP. / বেশি ঝুঁকি — খুলো না।"
+    :score>=30?"Suspicious — verify in the official app first. / সন্দেহজনক — অফিসিয়াল app-এ যাচাই করো।"
+    :score>0?"Some warning signs — stay careful. / সাবধানে থাকো।"
+    :"No warning signs found (no checker is perfect). / সতর্ক সংকেত পাওয়া যায়নি।";
+  return{score,verdict,findings};
+}
+const input=document.getElementById("url"),box=document.getElementById("verdict"),list=document.getElementById("findings");
+function run(){
+  const r=check(input.value);
+  box.style.display="block";
+  box.innerHTML=`<b>Risk score: ${r.score}/100</b>${r.verdict}`;
+  box.style.border="1px solid "+(r.score>=60?"#ef4444":r.score>=30?"#f97316":"#22c55e");
+  list.innerHTML=r.findings.map(f=>`<li>${f}</li>`).join("");
+}
+document.getElementById("go").addEventListener("click",run);
+input.addEventListener("keydown",e=>{if(e.key==="Enter")run()});
+</script>
+</body>
+</html>
