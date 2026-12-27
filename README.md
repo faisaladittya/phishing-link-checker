@@ -15,6 +15,8 @@ anywhere.
 - **Punycode look-alikes** (`xn--…`) that fake real names
 - **`@` decoys** — `facebook.com@evil-site` tricks
 - **No HTTPS**, many subdomains, letter/number mixing (`faceb00k`)
+- **Direct app/program downloads** (`.apk`, `.exe`, …) — "install this to claim your bonus"
+- **Open-redirect parameters** (`?next=`, `?url=`) quietly sending you to another site
 - **Pressure words** — `verify`, `urgent`, `bonus`, `winner`, `otp`…
 
 Each check produces a risk score (0–100) and a plain-language verdict:

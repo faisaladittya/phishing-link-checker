@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 import sys
 from dataclasses import dataclass, field
-from urllib.parse import urlparse, unquote
+from urllib.parse import urlparse, unquote, parse_qs
 
 SHORTENERS = {
     "bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd", "buff.ly",
@@ -117,6 +117,32 @@ def check_link(raw: str) -> Report:
         findings.append(Finding("low",
             "Domain mixes letters and numbers (e.g. faceb00k).",
             "Domain-এ অক্ষর আর সংখ্যা মেশানো (যেমন faceb00k)।"))
+
+    # Direct download of an installable/runnable file — a classic scam
+    # pattern ("install this app to get your bonus"). A normal website
+    # link almost never ends in one of these.
+    if re.search(r"\.(apk|exe|scr|bat|cmd|msi|jar|ps1|vbs)(\?|#|$)", full):
+        score += 40
+        findings.append(Finding("high",
+            "Link downloads an app/program file directly — do not install it.",
+            "Link থেকে সরাসরি app/program file নামবে — install কোরো না।"))
+
+    # Open-redirect trick: a trusted-looking address whose ?next=/url=
+    # parameter quietly sends you to a different website.
+    for key in ("next", "url", "redirect", "return", "continue", "goto"):
+        for value in parse_qs(parsed.query).get(key, []):
+            target_host = (urlparse(value).hostname or "").lower()
+            if target_host and _registrable(target_host) != _registrable(host):
+                score += 30
+                findings.append(Finding("high",
+                    f"Redirect parameter sends you to '{target_host}' — "
+                    f"not the site the link appears to be.",
+                    f"Redirect parameter তোমাকে '{target_host}'-এ পাঠাবে — "
+                    f"link দেখে যা মনে হয় তা নয়।"))
+                break
+        else:
+            continue
+        break
 
     reg = _registrable(host)
     for brand, officials in BRANDS.items():

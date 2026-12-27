@@ -53,6 +53,13 @@ function check(raw){
     if(full.includes(brand)&&!officials.includes(reg)){score+=50;
       findings.push(`Mentions '${brand}' but the real domain is '${reg}', not official. / অফিসিয়াল domain নয়।`);break}
   }
+  if(/\.(apk|exe|scr|bat|cmd|msi|jar|ps1|vbs)(\?|#|$)/.test(full)){score+=40;findings.push("Link downloads an app/program file directly — do not install it. / সরাসরি app file নামবে — install কোরো না।")}
+  for(const key of["next","url","redirect","return","continue","goto"]){
+    const v=u.searchParams.get(key);if(!v)continue;
+    let th="";try{th=new URL(v).hostname.toLowerCase()}catch(e){}
+    if(th&&th.split(".").slice(-2).join(".")!==reg){score+=30;
+      findings.push(`Redirect parameter sends you to '${th}' — not the site it appears to be. / অন্য site-এ পাঠাবে।`);break}
+  }
   const hits=WORDS.filter(w=>full.includes(w));
   if(hits.length>=2){score+=15;findings.push("Pressure words: "+hits.slice(0,4).join(", ")+". / চাপ দেওয়ার শব্দ আছে।")}
   if(url.length>120){score+=10;findings.push("Very long link. / খুব লম্বা link।")}

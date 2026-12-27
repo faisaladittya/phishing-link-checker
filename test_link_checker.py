@@ -36,6 +36,19 @@ class TestLinkChecker(unittest.TestCase):
         self.assertTrue(r.verdict_bn)
         self.assertGreaterEqual(r.score, 60)
 
+    def test_direct_apk_download_flagged(self):
+        r = check_link("https://bkash-bonus.example.xyz/app.apk")
+        self.assertTrue(any("downloads an app" in f.en for f in r.findings))
+        self.assertGreaterEqual(r.score, 60)
+
+    def test_open_redirect_flagged(self):
+        r = check_link("https://www.google.com/url?url=https://evil.example.net/login")
+        self.assertTrue(any("Redirect parameter" in f.en for f in r.findings))
+
+    def test_same_site_redirect_not_flagged(self):
+        r = check_link("https://www.facebook.com/login?next=/home")
+        self.assertFalse(any("Redirect parameter" in f.en for f in r.findings))
+
 
 if __name__ == "__main__":
     unittest.main()
